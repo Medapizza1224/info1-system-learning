@@ -514,6 +514,21 @@ button,select,input{font-family:inherit}
 
 .gc .go i.x2,.gc i.x2{background:#fff;color:#1d1d1f;border-color:#3a3a3c}
 .gc .go i.x2 .mn,.gc i.x2 .mn{background:#1d1d1f;color:#fff}
+
+/* 横の足し算の＋（位の間）。答え合わせで消える */
+.hp{position:absolute;margin:-14px 0 0 -9px;font-size:20px;font-weight:800;color:#aeaeb2;z-index:3}
+/* 2円の位の「上から」「繰り上がり」は2つ並ぶので細く */
+.fixc.nar{width:54px;margin-left:-27px}
+.fixc.nar b{font-size:22px}
+/* 横の足し算：＋は位の境目に黒く、＝○円は大きく */
+.hp{margin:-17px 0 0 -11px;font-size:28px;color:#1d1d1f;transition:opacity .35s ease}
+.now{font-size:22px;left:1060px;margin-top:-4px}
+.now.ok{color:#1d1d1f}
+/* 筆算：ガムの左に大きな＋、太い線 */
+.plus2{margin:-24px 0 0 -16px;font-size:40px;line-height:1;color:#1d1d1f}
+.hl2{border-top-width:4px}
+.hp{margin:0!important;transform:translate(-50%,-50%)!important;line-height:1}
+.plus2{margin:0!important;transform:translate(-50%,-50%)!important}
 </style>
 <style id="fx">
 /* ===== 共通の修正 ===== */
@@ -1209,54 +1224,61 @@ Mock.prototype.loading=function(on,text='データを取得中…'){const w=this
 /* ===== このページの処理 ===== */
 
 /* 筆算を「変換器」で（上から下へ、段階的に表示）
-   ① 4・2・1の位で数を表す（あめ3円はお手本、ガム2円を作る）→ 答え合わせ
-   ② 変換器1の段：変換器を入れると、とちゅうの段のON/OFFが自動で決まる（1円の位はお手本）
-   ③ 変換器2の段：繰り上げの変換器を入れると、合計の段が自動で決まる → 答え合わせ
-   選択肢は「変換器」そのもの（中身の全パターンが見える）
+   ① 4・2・1の位で数を表す（あめ3円＝0 2 1 はお手本、ガム1円＝0 0 1 を作る）。横の＋で足し算がわかる（完了で消す）→ 答え合わせ
+   ② 筆算の線を引く。1円の位の変換器1は自動（1と1 → 2と0）。2は繰り上がりの段へ、0は合計へ
+   ③ 2円の位：上からの2と繰り上がりの2を変換器2へ（2と2 → 4と0）。4と0を合計と線で結ぶ → 答え合わせ（4 0 0）
+   変換器はすべて小さい枠（120×104）。出力の左＝左の位へ、右＝その位に残る
    座標はすべて #app 基準 */
-const C={4:600,2:780,1:960},D=30,Y={a:96,g:164,ln:210,c1t:236,c1b:340,o:404,c2t:458,c2b:562,s:640};
+const C={4:600,2:780,1:960},D=30,Y={a:96,g:164,ln:210,c1t:236,c1b:340,k:392,c2t:468,c2b:572,s:652};
 const PL=[4,2,1];
 const tg=(id,x,y)=>`<div class="tg rv" data-s="1" id="${id}" style="left:${x}px;top:${y}px"><b>0</b><small>OFF</small></div>`;
 const rowh=(s,y,t,cls='')=>`<div class="rowh rv ${cls}" data-s="${s}" style="top:${y-11}px">${t}</div>`;
 const WR=(id,d,s,c='')=>`<path id="${id}" class="rv ${c}" data-s="${s}" d="${d}"/>`;
 const port=(x,y,s)=>`<span class="port rv" data-s="${s}" style="left:${x}px;top:${y}px"></span>`;
-const WIRES=[...[2,1].map(k=>WR(`wa${k}`,`M${C[k]-D} ${Y.a+28}V${Y.c1t}`,2)+WR(`wg${k}`,`M${C[k]+D} ${Y.g+28}V${Y.c1t}`,2)+WR(`wo${k}`,`M${C[k]} ${Y.c1b}V${Y.o-30}`,2)),
- WR('wa4',`M${C[4]-D} ${Y.a+28}V${Y.o-30}`,2,'p'),WR('wg4',`M${C[4]+D} ${Y.g+28}V${Y.o-30}`,2,'p'),
- WR('wi4',`M${C[4]} ${Y.o+30}V${Y.c2t}`,3),WR('wi2',`M${C[2]} ${Y.o+30}V${Y.c2t}`,3),
- WR('wq4',`M${C[4]} ${Y.c2b}V${Y.s-30}`,3),WR('wq2',`M${C[2]} ${Y.c2b}V${Y.s-30}`,3),WR('wp1',`M${C[1]} ${Y.o+30}V${Y.s-30}`,3,'p')].join('');
-const PORTS=[...[2,1].map(k=>port(C[k]-D,Y.c1t,2)+port(C[k]+D,Y.c1t,2)+port(C[k],Y.c1b,2)),...[4,2].map(k=>port(C[k],Y.c2t,3)+port(C[k],Y.c2b,3))].join('');
-/* 選択肢：変換器のパターン（2つの数が入ると、決まった答えが出る）。真ん中は論理回路の記号 */
-const PT={p22:{i:['2','2'],o:['2×2'],g:'and'},p10:{i:['1','0'],o:['1'],g:'or'},pc:{i:['0','2×2'],o:['4','0'],g:'and'},
- x22:{i:['2','2'],o:['2'],g:'or'},x01:{i:['1','0'],o:['0'],g:'and'},xc:{i:['0','2×2'],o:['0','2×2'],g:'or'}};
+const C1=C[1],C2=C[2],YM=Y.s-50;
+const WIRES=[WR('wa1',`M${C1-D} ${Y.a+28}V${Y.c1t}`,2),WR('wg1',`M${C1+D} ${Y.g+28}V${Y.c1t}`,2),
+ WR('wu2',`M${C2-D} ${Y.a+28}V${Y.k-30}`,2),
+ WR('wc1',`M${C1-D} ${Y.c1b}V${Y.k}H${C2+D+34}`,2),WR('wz1',`M${C1+D} ${Y.c1b}V${YM}H${C1}V${Y.s-30}`,2),
+ WR('wi2u',`M${C2-D} ${Y.k+30}V${Y.c2t}`,3),WR('wi2k',`M${C2+D} ${Y.k+30}V${Y.c2t}`,3),
+ WR('wq4',`M${C2-D} ${Y.c2b}V${YM}H${C[4]}V${Y.s-30}`,3),WR('wq2',`M${C2+D} ${Y.c2b}V${YM}H${C2}V${Y.s-30}`,3)].join('');
+const PORTS=[port(C1-D,Y.c1t,2),port(C1+D,Y.c1t,2),port(C1-D,Y.c1b,2),port(C1+D,Y.c1b,2),
+ port(C2-D,Y.c2t,3),port(C2+D,Y.c2t,3),port(C2-D,Y.c2b,3),port(C2+D,Y.c2b,3)].join('');
+/* 選択肢：変換器のパターン（2つの数が入ると、決まった2つが出る）。出力の左＝左の位へ、右＝その位に残る */
+const PT={c11:{i:['1','1'],o:['2','0'],g:'and'},x11:{i:['1','1'],o:['0','2'],g:'or'},
+ c22:{i:['2','2'],o:['4','0'],g:'or'},x22:{i:['2','2'],o:['0','2×2'],g:'and'}};
 const VAL={'0':0,'1':1,'2':2,'4':4,'2×2':4};
 const NS='fill="#fff" stroke="#3a3a3c" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"';
 const GATE={and:`<svg viewBox="0 0 100 50" preserveAspectRatio="none"><path d="M2 2H98V20C98 38 76 48 50 48C24 48 2 38 2 20Z" ${NS}/></svg>`,
  or:`<svg viewBox="0 0 100 50" preserveAspectRatio="none"><path d="M2 2Q50 18 98 2Q97 30 50 48Q3 30 2 2Z" ${NS}/></svg>`};
 const ci=v=>`<span><i class="${v!=='0'?'':'z'} ${v==='2×2'?'x2':''}">${v==='2×2'?'<b class="mn">2</b>×2':v}</i></span>`;
-const gc=v=>`<div class="gc ${v.o.length>1?'w2':''}"><div class="gi">${v.i.map(ci).join('')}</div><div class="gb">${GATE[v.g]}</div><div class="go ${v.o.length>1?'':'one'}">${v.o.map(ci).join('')}</div></div>`;
-const pieces=Object.fromEntries(Object.entries(PT).map(([k,v])=>[k,{label:gc(v),cls:v.o.length>1?'w2':''}]));
-const cvs=(id,acc,s,x,y,w,h)=>`<div class="slot cvs rv" data-s="${s}" id="${id}" data-accept="${acc}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><span class="ph">${ic('gear',22)}パターンを<br>入れる</span></div>`;
+const gc=v=>`<div class="gc"><div class="gi">${v.i.map(ci).join('')}</div><div class="gb">${GATE[v.g]}</div><div class="go">${v.o.map(ci).join('')}</div></div>`;
+const pieces=Object.fromEntries(Object.entries(PT).map(([k,v])=>[k,{label:gc(v)}]));
+const cvs=(id,acc,s,x,y)=>`<div class="slot cvs rv" data-s="${s}" id="${id}" data-accept="${acc}" style="left:${x}px;top:${y}px;width:120px;height:104px"><span class="ph">${ic('gear',22)}パターンを<br>入れる</span></div>`;
+const fx=(id,s,x,y,t='？')=>`<div class="fixc rv" data-s="${s}" id="${id}" style="left:${x}px;top:${y}px"><b>${t}</b></div>`;
+/* 横の足し算（0＋2＋1）：位の間に＋。答え合わせで消す */
+const hp=(x,y)=>`<span class="hp rv" data-s="1" style="left:${x}px;top:${y}px">＋</span>`;
 $('#app').innerHTML=`<div class="phm" id="mock"></div>
  ${PL.map(k=>`<div class="colband rv" data-s="1" style="left:${C[k]}px"></div><div class="colh rv" data-s="1" style="left:${C[k]}px"><b>${k}</b><span>円の位</span></div>`).join('')}
- ${rowh(1,Y.a,`${ic('heart',16)}あめ<small>￥3</small>`)}${rowh(1,Y.g,`${ic('star',16)}ガム<small>￥2</small>`)}
- ${rowh(2,(Y.c1t+Y.c1b)/2,'変換器1','k')}${rowh(3,(Y.c2t+Y.c2b)/2,'変換器2','k')}${rowh(3,Y.s,'合計')}
+ ${rowh(1,Y.a,`${ic('heart',16)}あめ<small>￥3</small>`)}${rowh(1,Y.g,`${ic('star',16)}ガム<small>￥1</small>`)}
+ ${rowh(2,(Y.c1t+Y.c1b)/2,'変換器1','k')}${rowh(2,Y.k,'繰り上がり','k')}${rowh(3,(Y.c2t+Y.c2b)/2,'変換器2','k')}${rowh(2,Y.s,'合計')}
  <svg class="wr" id="wr">${WIRES}</svg>${PORTS}
  ${PL.map(k=>tg('a'+k,C[k]-D,Y.a)+tg('g'+k,C[k]+D,Y.g)).join('')}
- <span class="plus2 rv" data-s="1" style="left:520px;top:${Y.g}px">＋</span>
- <div class="hl2 rv" data-s="1" style="left:505px;width:530px;top:${Y.ln}px"></div>
- ${cvs('cv1-2','p22',2,C[2]-60,Y.c1t,120,Y.c1b-Y.c1t)}${cvs('cv1-1','p10',2,C[1]-60,Y.c1t,120,Y.c1b-Y.c1t)}
- ${cvs('cv2','pc',3,(C[4]+C[2])/2-128,Y.c2t,256,Y.c2b-Y.c2t)}
- ${PL.map(k=>`<div class="fixc rv" data-s="2" id="o${k}" style="left:${C[k]}px;top:${Y.o}px">？</div><div class="fixc rv" data-s="3" id="s${k}" style="left:${C[k]}px;top:${Y.s}px">？</div>`).join('')}
+ ${[[Y.a,-D],[Y.g,D]].map(([y,d])=>hp((C[4]+C[2])/2+d,y)+hp((C[2]+C[1])/2+d,y)).join('')}
+ <span class="plus2 rv" data-s="2" style="left:${C[4]-D-32-28}px;top:${Y.g}px">＋</span>
+ <div class="hl2 rv" data-s="2" style="left:${C[4]-D-32-50}px;width:${C[1]+D+32+12-(C[4]-D-32-50)}px;top:${Y.ln}px"></div>
+ ${cvs('cv1','c11',2,C1-60,Y.c1t)}${cvs('cv2','c22',3,C2-60,Y.c2t)}
+ ${fx('u2',2,C2-D,Y.k).replace('fixc','fixc nar')}${fx('k2',2,C2+D,Y.k).replace('fixc','fixc nar')}
+ ${PL.map(k=>fx('s'+k,2,C[k],Y.s)).join('')}
  <span class="now rv" data-s="1" id="na" style="top:${Y.a-11}px">0円</span><span class="now rv" data-s="1" id="ng" style="top:${Y.g-11}px">0円</span>
- <span class="now rv" data-s="2" id="no" style="top:${Y.o-11}px"></span><span class="now rv" data-s="3" id="ns" style="top:${Y.s-11}px"></span>
+ <span class="now rv" data-s="2" id="ns" style="top:${Y.s-11}px"></span>
  <div class="choices r"><span class="ctag">選択肢</span><div class="pool pat rv" data-s="2" id="pool"></div></div>`;
 /* スマホ（カート） */
 const M=new Mock($('#mock'),{scale:.82});
 const it=(k,n,p,i)=>`<div class="pitem" data-k="${k}"><div class="im">${ic(i,34)}</div><div><div class="nm">${n}</div>${price(p)}<div class="cqty">数量：1</div></div></div>`;
-const cart=t=>M.go('custom',{html:shopOf(`<div class="cartv"><div class="cv-t">カート</div>${it('it-a','あめ',3,'heart')}${it('it-g','ガム',2,'star')}</div><div class="fbar"><div class="sub" data-k="total"><span>小計（2個の商品）</span><b>${t}</b></div><div class="bbtn">注文手続きに進む</div></div>`)},{wait:20});
+const cart=t=>M.go('custom',{html:shopOf(`<div class="cartv"><div class="cv-t">カート</div>${it('it-a','あめ',3,'heart')}${it('it-g','ガム',1,'star')}</div><div class="fbar"><div class="sub" data-k="total"><span>小計（2個の商品）</span><b>${t}</b></div><div class="bbtn">注文手続きに進む</div></div>`)},{wait:20});
 cart('￥？');
 /* 状態 */
-const V={a:{4:0,2:0,1:0},g:{4:0,2:0,1:0}},O={},S={};let R=1,busy=true;
+const GUM=1,V={a:{4:0,2:0,1:0},g:{4:0,2:0,1:0}},S={};let R=1,busy=true;
 const num=o=>4*o[4]+2*o[2]+o[1];
 const show=s=>$$(`.rv[data-s="${s}"]`).forEach(e=>e.classList.add('show'));
 const wire=(ids,on)=>ids.forEach(i=>$('#'+i).classList.toggle('on',on));
@@ -1264,74 +1286,75 @@ function setc(id,v){const e=$('#'+id);v=v==null?null:String(v);const n=v==='2×2
   e.innerHTML=v==null?'<b>？</b>':`<b>${n}</b><small>${n==='0'?'OFF':'ON'}</small>${v==='2×2'?'<em class="mul">×2</em>':''}`;
   e.classList.toggle('nz',!!v&&v!=='0');e.classList.toggle('z',v==='0')}
 function draw(){['a','g'].forEach(r=>PL.forEach(k=>{const e=$('#'+r+k),on=!!V[r][k];e.classList.toggle('on',on);$('b',e).textContent=on?k:0;$('small',e).textContent=on?'ON':'OFF'}));
-  [['na','a',3],['ng','g',2]].forEach(([id,r,w])=>{const e=$('#'+id);e.textContent=`${num(V[r])}円`;e.classList.toggle('ok',num(V[r])===w)});
+  [['na','a',3],['ng','g',GUM]].forEach(([id,r,w])=>{const e=$('#'+id);e.textContent=`${R===1?'＝':''}${num(V[r])}円`;e.classList.toggle('ok',num(V[r])===w)});
   $$('.tg').forEach(b=>b.classList.toggle('act',R===1&&!busy&&b.id[0]==='g'))}
-/* ガムが2円になったら、答え合わせを押してから次の段へ */
+/* ガムが1円になったら、答え合わせを押してから次の段へ */
 $$('.tg').forEach(b=>b.addEventListener('click',async()=>{if(R!==1||busy||b.id[0]!=='g')return;V.g[b.id[1]]^=1;Eng.clear();draw();
-  if(num(V.g)===2)Eng.point($('#checkBtn'),'答え合わせを押そう',{type:'hint',keep:true,glow:false,at:'left'})}));
+  if(num(V.g)===GUM)Eng.point($('#checkBtn'),'答え合わせを押そう',{type:'hint',keep:true,glow:false,at:'left'})}));
 draw();
 const say=t=>Eng.at(40,620,t);
 function glow(e){e.classList.add('err-glow');setTimeout(()=>e.classList.remove('err-glow'),2400)}
-/* 変換器を入れたら、すぐに動かして次の段のON/OFFを決める */
-const P=new Puzzle({root:$('#app'),pool:$('#pool'),pieces,order:['x22','p10','p22','x01','xc','pc'],shuffle:false,pieceCls:'pt3',onChange:(s,id)=>{Eng.clear();if(s&&s.classList.contains('cvs'))run(s)}});
+/* 変換器を入れたら、すぐに動かして出力を送る */
+const P=new Puzzle({root:$('#app'),pool:$('#pool'),pieces,order:['x11','c11','x22','c22'],shuffle:false,pieceCls:'pt3',onChange:(s,id)=>{Eng.clear();if(s&&s.classList.contains('cvs'))run(s)}});
 let Q=Promise.resolve();const run=s=>Q=Q.then(()=>runSlot(s));
 async function runSlot(s){const id=P.get(s);s.classList.remove('bad','run');
-  const two=s.id==='cv2',outs=two?['s4','s2']:['o'+s.id.slice(-1)];
+  const two=s.id==='cv2',outs=two?['s4','s2']:['k2','s1'];
   if(!id){outs.forEach(o=>setc(o,null));return}
   busy=true;P.lock();s.classList.add('run');let ins;
-  if(two){ins=[O[4],O[2]];wire(['wi4','wi2'],true);await Promise.all([fly(O[4],$('#o4'),s,{dur:300}),fly(O[2],$('#o2'),s,{dur:300})]);wire(['wi4','wi2'],false)}
-  else{const k=+s.id.slice(-1);ins=[String(V.a[k]*k),String(V.g[k]*k)];wire(['wa'+k,'wg'+k],true);await Promise.all([fly(ins[0],$('#a'+k),s,{dur:300}),fly(ins[1],$('#g'+k),s,{dur:300})]);wire(['wa'+k,'wg'+k],false)}
-  const pt=PT[id];const back=async t=>{s.classList.remove('run');s.classList.add('bad');glow(s);tip(s.id==='cv2'?'cv2':'cv1',t);await sleep(350);P.remove(s,id);s.classList.remove('bad');busy=false;P.lock(false);tip(s.id==='cv2'?'cv2':'cv1',t)};
+  if(two){ins=[S.u2,S.k2];wire(['wi2u','wi2k'],true);await Promise.all([fly(S.u2,$('#u2'),s,{dur:300}),fly(S.k2,$('#k2'),s,{dur:300})]);wire(['wi2u','wi2k'],false)}
+  else{ins=[String(V.a[1]),String(V.g[1])];wire(['wa1','wg1'],true);await Promise.all([fly(ins[0],$('#a1'),s,{dur:300}),fly(ins[1],$('#g1'),s,{dur:300})]);wire(['wa1','wg1'],false)}
+  const pt=PT[id];const k=two?'cv2':'cv1';
+  const back=async t=>{s.classList.remove('run');s.classList.add('bad');glow(s);tip(k,t);await sleep(350);P.remove(s,id);s.classList.remove('bad');busy=false;P.lock(false);tip(k,t)};
   /* 入力の形がちがうパターンは入らない */
-  if(pt.i.join()!==ins.join())return back('入力の数が合わない');
-  /* 出力はパターンのとおりに出す（まちがいでもそのまま） */
-  if(two){wire(['wq4','wq2','wp1'],true);await Promise.all([fly(pt.o[0],s,$('#s4'),{dur:330}),fly(pt.o[1],s,$('#s2'),{dur:330}),fly(O[1],$('#o1'),$('#s1'),{dur:330})]);
-    wire(['wq4','wq2','wp1'],false);S[4]=pt.o[0];S[2]=pt.o[1];S[1]=O[1];PL.forEach(k=>setc('s'+k,S[k]));$('#ns').textContent=`＝${VAL[S[4]]+VAL[S[2]]+VAL[S[1]]}円`}
-  else{const k=+s.id.slice(-1);wire(['wo'+k],true);await fly(pt.o[0],s,$('#o'+k),{dur:330});wire(['wo'+k],false);O[k]=pt.o[0];setc('o'+k,O[k])}
+  if(pt.i.join()!==ins.join())return back('入る数が合わない');
+  /* 出力はパターンのとおりに出す（まちがいでもそのまま）。左＝左の位へ、右＝その位の合計へ */
+  const [wl,wr2]=two?['wq4','wq2']:['wc1','wz1'];
+  wire([wl,wr2],true);await Promise.all([fly(pt.o[0],s,$('#'+outs[0]),{dur:330}),fly(pt.o[1],s,$('#'+outs[1]),{dur:330})]);wire([wl,wr2],false);
+  outs.forEach((o,i)=>{S[o]=pt.o[i];setc(o,pt.o[i])});
+  if(two){S.s1=S.s1||'0';$('#ns').textContent=`＝${VAL[S.s4]+VAL[S.s2]+VAL[S.s1]}円`}
   s.classList.remove('run');busy=false;P.lock(false);
-  if(id!==s.dataset.accept){s.classList.add('bad');glow(s);tip(two?'cv2':'cv1',two?'2×2は左の位へ':`${ins.join('と')}で${pt.o[0]}？`);return}
+  if(id!==s.dataset.accept){s.classList.add('bad');glow(s);tip(k,'4は左の位へ繰り上げ');return}
   s.classList.add('fixed','ok');
-  if(R===2&&$('#cv1-2').classList.contains('ok')&&$('#cv1-1').classList.contains('ok')){$('#no').textContent=`＝${VAL[O[4]]+VAL[O[2]]+VAL[O[1]]}円`;await sleep(200);await stage3()}
-  else if(R===3){coach(null);tip('cv2','答え合わせをしよう')}}
+  if(two){coach(null);tip('cv2','答え合わせをしよう')}}
 /* 問題のそばで支援（答えにかぶらない側） */
-const NEAR={gum:['.hl2','below'],cv1:['#cv1-2','left'],cv2:['#cv2','right']};
+const NEAR={gum:['#g2','below'],cv1:['#cv1','left'],cv2:['#cv2','left']};
 const tip=(k,t)=>{const [sel,at]=NEAR[k];return Eng.point($(sel),t,{at,type:'info',glow:false})};
 /* エンジニアくんのサポート：手が止まったら段階的にヒント（触ると数え直し） */
-const CO={gum:[['ガム＝2円は 2の位だけ'],['2円の位をONにしよう','#g2']],
- cv1:[['入るのは 2と2'],['2と2→2×2 のパターン','#pool .piece[data-pid="p22"]']],
- cv2:[['入るのは 0と2×2'],['2×2を4の位へ送る形','#pool .piece[data-pid="pc"]']]};
+const CO={gum:[['ガム＝1円は 1の位だけ'],['1円の位をONにしよう','#g1']],
+ cv2:[['入るのは 2と2'],['2と2→4と0 のパターン','#pool .piece[data-pid="c22"]']]};
 let coachK=null,coachT=[];
 function coach(k){coachK=k;coachT.forEach(clearTimeout);$$('.cue').forEach(e=>e.classList.remove('cue'));if(!k)return;
   CO[k].forEach(([t,sel],i)=>coachT.push(setTimeout(()=>{if(coachK!==k||busy)return;tip(k,t);if(sel)$(sel)?.classList.add('cue')},(i+1)*7000)))}
 document.addEventListener('pointerdown',()=>{if(coachK)coach(coachK)},true);
 /* お手本：指がスイッチへ（エンジニアくんは指のすぐ下） */
-async function demoPress(id,tag){const b=$('#'+id),B=relRect(b);const f=h('<div class="finger2"></div>');$('#pg').appendChild(f);
+async function demoPress(id,tag,q=.5){const DM=Math.round(DEMO_MS*q);const b=$('#'+id),B=relRect(b);const f=h('<div class="finger2"></div>');$('#pg').appendChild(f);
   const e=Eng.demo(b,tag,6000);e.style.transition='none';e.style.animation='none';
   const mv=(x,y)=>{f.style.left=x+'px';f.style.top=y+'px';const pw=e.offsetWidth;e.style.left=Math.max(6,Math.min(1434-pw,x-pw/2))+'px';e.style.top=(y+30)+'px'};
-  mv(B.cx,B.cy+200);await sleep(500);const tr=DEMO_MS+'ms cubic-bezier(.45,0,.35,1)';f.style.transition=`left ${tr},top ${tr}`;e.style.transition=`left ${tr},top ${tr}`;await sleep(10);
-  mv(B.cx,B.cy);await sleep(DEMO_MS+60);f.style.transform='translate(-50%,-50%) scale(.8)';V[id[0]][id[1]]=1;draw();await sleep(75);f.style.transform='';
-  await sleep(900);f.remove();e.remove();Eng._lock=0}
-async function stage2(){coach(null);R=2;busy=true;draw();show(2);await sleep(150);
-  /* 4円の位は0と0なので、そのまま0 */
-  wire(['wa4','wg4'],true);await fly('0',$('#g4'),$('#o4'),{dur:300});wire(['wa4','wg4'],false);O[4]='0';setc('o4','0');
-  say('パターンで2つを1つにする');await sleep(250);
-  const s=$('#cv1-1');await demoPlace(P,'p10',s,{tag:'サポート：1と0→1'});await runSlot(s);
-  busy=false;tip('cv1','2円の位のパターンは？');coach('cv1')}
-async function stage3(){coach(null);R=3;busy=true;show(3);await sleep(350);busy=false;tip('cv2','2×2は左の位へ繰り上げ');coach('cv2')}
+  mv(B.cx,B.cy+200);await sleep(250*q*2);const tr=DM+'ms cubic-bezier(.45,0,.35,1)';f.style.transition=`left ${tr},top ${tr}`;e.style.transition=`left ${tr},top ${tr}`;await sleep(10);
+  mv(B.cx,B.cy);await sleep(DM+60);f.style.transform='translate(-50%,-50%) scale(.8)';V[id[0]][id[1]]=1;draw();await sleep(75);f.style.transform='';
+  await sleep(450);f.remove();e.remove();Eng._lock=0}
+/* ② 線を引いて、1円の位は自動で変換（1と1→2と0） */
+async function stage2(){coach(null);R=2;busy=true;$$('.hp').forEach(e=>e.classList.remove('show'));draw();show(2);await sleep(350);
+  /* 2円の位：上からの2（ガムは0）をそのまま下へ */
+  wire(['wu2'],true);await fly('2',$('#a2'),$('#u2'),{dur:300});wire(['wu2'],false);S.u2='2';setc('u2','2');
+  say('1と1で2。2は左の位へ繰り上がり');await sleep(250);
+  const s=$('#cv1');await demoPlace(P,'c11',s,{tag:'自動：1と1→2と0'});await runSlot(s);
+  await stage3()}
+/* ③ 2円の位：上からの2と繰り上がりの2 → 変換器2 */
+async function stage3(){R=3;busy=true;show(3);await sleep(350);busy=false;tip('cv2','2円の位のパターンは？');coach('cv2')}
 Page.init({id:'20',title:'論理回路',done:'変換器で、繰り上がりの計算ができた！',async onCheck(){Eng.clear();await Q;
   if(R===1){const n=num(V.g);
-    if(n!==2){glow($('#ng'));tip('gum',n>2?'2円より多いよ':n?'2円にしよう':'スイッチを押そう');return false}
+    if(n!==GUM){glow($('#ng'));tip('gum',n>GUM?'1円より多いよ':'スイッチを押そう');return false}
     await stage2();return false}
-  const need=R===2?['cv1-2']:['cv2'];const bad=need.map(i=>$('#'+i)).filter(s=>P.get(s)!==s.dataset.accept);
-  if(bad.length){bad.forEach(glow);tip(R===2?'cv1':'cv2',P.get(bad[0])?'パターンを見直そう':'パターンを入れよう');return false}
+  if(R!==3)return false;
+  const s=$('#cv2');if(P.get(s)!==s.dataset.accept){glow(s);tip('cv2',P.get(s)?'パターンを見直そう':'パターンを入れよう');return false}
   busy=true;P.lock();$('#ns').classList.add('ok');
-  await fly('5円',$('#ns'),M.phone,{dur:480});await cart('￥5');M.hl('total');
-  say('4・0・1 で 5円！');await sleep(250);return true}});
+  await fly('4円',$('#ns'),M.phone,{dur:480});await cart('￥4');M.hl('total');
+  say('4・0・0 で 4円！');await sleep(250);return true}});
 /* はじめに：数の表し方 → お手本（あめ＝3円は 2 と 1 をON） */
-(async()=>{await sleep(75);show(1);await sleep(225);say('ONは数、OFFは0');await sleep(450);
+(async()=>{await sleep(75);show(1);await sleep(225);say('ONは数、OFFは0');await sleep(250);
   await demoPress('a2','2をON');await demoPress('a1','1もONで3円');
-  busy=false;draw();tip('gum','ガムを2円にしよう');coach('gum')})();
-
+  busy=false;draw();tip('gum','ガムを1円にしよう');coach('gum')})();
 </script>
 </body>
 </html>
