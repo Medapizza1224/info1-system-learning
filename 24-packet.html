@@ -1084,10 +1084,18 @@ const T=new Topo($('#tp'));T.set(['phone','net','sv3'],null,{xs:{phone:157,net:5
 const pn=$('#pn');const at=(x,y,html,cls)=>{const e=h(`<div class="${cls}" style="left:${x}px;top:${y}px">${html}</div>`);pn.appendChild(e);return e};
 /* 最初はスマホとお店が一直線。あとで増えたスマホは上に置き、線の途中で合流（分岐） */
 const pA=at(152,428,ic('phone',58),'dev'),pB=at(152,340,ic('phone',58),'dev hide'),sv=at(928,430,ic('server',60),'dev');
-const BX=340,JX=440;
+const BX=250,JX=320;/* 分岐は短く */
 pn.insertAdjacentHTML('beforeend',`<svg class="brl hide" width="1100" height="700" style="position:absolute;left:0;top:0;overflow:visible"><path d="M184 340 H${BX} L${JX} 428" fill="none" stroke="#111" stroke-width="2"/><path d="M184 516 H${BX} L${JX} 428" fill="none" stroke="#111" stroke-width="2"/></svg>`);
 pn.insertAdjacentHTML('beforeend','<div class="l1" style="left:194px;width:690px;top:428px"><span>1本の線</span></div>');
-const rts=[[376,422],[552,422],[724,422],[552,306],[552,526]].map(([x,y])=>at(x,y,ic('router',34),'rt hide'));
+/* 道をたくさん作る：網の目の経由地（真ん中の経由地＝上のインターネットの中心 x555）。スマホは2台のまま */
+const MX=555,RT={R1:[MX-175,428],a:[MX-87,334],b:[MX-87,522],m:[MX,428],c:[MX+87,334],d:[MX+87,522],R5:[MX+175,428]};
+const RE=[['R1','a'],['R1','b'],['a','c'],['b','d'],['c','R5'],['d','R5'],['a','m'],['b','m'],['m','c'],['m','d']];
+pn.insertAdjacentHTML('beforeend',`<svg class="rtl hide" width="1100" height="700" style="position:absolute;left:0;top:0;overflow:visible;transition:opacity .5s">${RE.map(([p,q])=>`<line x1="${RT[p][0]}" y1="${RT[p][1]}" x2="${RT[q][0]}" y2="${RT[q][1]}" stroke="#111" stroke-width="2"/>`).join('')}</svg>`);
+const rts=Object.values(RT).map(([x,y])=>at(x,y,ic('router',34),'rt hide'));
+/* 経由地を通って送る（道はいろいろ） */
+const PATHS=[['R1','a','c','R5'],['R1','m','R5'],['R1','b','d','R5'],['R1','a','m','d','R5'],['R1','b','m','c','R5']];
+const via=async(lab,from,n,dur=900)=>{const y=from===pB?340:516;await fly(lab,from,A([BX,y]),{dur:200});await fly(lab,A([BX,y]),A([JX,428]),{dur:140});
+ const pts=[[JX,428],...PATHS[n%PATHS.length].map(k=>RT[k]),[880,428]];for(let i=1;i<pts.length;i++)await fly(lab,A(pts[i-1]),A(pts[i]),{dur:dur/pts.length});await fly(lab,A([880,428]),sv,{dur:200})};
 const A=r=>{const a=relRect($('#app'));return{cx:a.x+r[0],cy:a.y+r[1]}};
 let br=false;/* スマホが2台になったら、どちらも分岐して合流する */
 const branch=()=>{br=true;pB.classList.remove('hide');pA.style.top='516px';$('.brl').classList.remove('hide');const l=$('.l1');l.style.left=JX+'px';l.style.width=(884-JX)+'px'};
@@ -1099,11 +1107,11 @@ const E=new Evolve({id:'24',title:'パケット交換方式',done:'みんなで�
    show:async()=>{await sleep(300);await send('大きなデータ',pA,{dur:1400});$('#pbox').classList.add('on');branch();await sleep(500)}},
   {q:'小さく分けたら、お店につく順番がバラバラ',accept:'num',h:'もとの順番がわかるには？',x:928,left:404,y0:476,eng:'below',
    show:async()=>{const js=[];['A1','A2','B1'].forEach((l,i)=>js.push((async()=>{await sleep(i*250);await send(l,i<2?pA:pB,{dur:800})})()));await Promise.all(js)}},
-  {q:'1つの道が壊れると届かない',accept:'route',h:'別の道があれば？',x:732,y0:440,eng:'below',
-   show:async()=>{await send('A1',pA,{lost:true,dur:800});boom('線が切れた！',A([600,394]))},solved:async()=>rts.forEach(r=>r.classList.remove('hide'))},
-  {q:'途中で1つなくなった',accept:'re',h:'なくなったと気づいたら？',x:732,y0:440,eng:'below',
-   show:async()=>{await send('A2',pA,{lost:true,dur:800});boom('1つ届かない',A([600,470]))}}],
- final:async()=>{const js=[];for(let i=1;i<=3;i++){js.push((async()=>{await sleep(i*300);await send('A'+i,pA,{dur:900})})());js.push((async()=>{await sleep(i*300+150);await send('B'+i,pB,{dur:900})})())}await Promise.all(js)}});
+  {q:'1つの道が壊れると届かない',accept:'route',h:'別の道があれば？',x:555,y0:440,eng:'below',
+   show:async()=>{await send('A1',pA,{lost:true,dur:800});boom('線が切れた！',A([600,394]))},solved:async()=>{$$('.boom').forEach(e=>e.remove());$('.l1 span').style.opacity=0;$('.rtl').classList.remove('hide');rts.forEach(r=>r.classList.remove('hide'))}},
+  {q:'途中で1つなくなった',accept:'re',h:'なくなったと気づいたら？',x:642,y0:542,eng:'below',
+   show:async()=>{await send('A2',pA,{lost:true,dur:800});boom('1つ届かない',A([808,392]))}}],
+ final:async()=>{const js=[],K=['R2','R3','R4'];for(let i=1;i<=3;i++){js.push((async()=>{await sleep(i*300);await via('A'+i,pA,i-1)})());js.push((async()=>{await sleep(i*300+150);await via('B'+i,pB,i+1)})())}await Promise.all(js)}});
 E.start();
 
 </script>
